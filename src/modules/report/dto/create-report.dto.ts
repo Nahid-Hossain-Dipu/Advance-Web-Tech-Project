@@ -1,8 +1,11 @@
+
 import {
     IsUUID,
     IsString,
     IsOptional,
     MaxLength,
+    IsNotEmpty,
+    Matches,
 } from "class-validator";
 
 import {
@@ -33,6 +36,10 @@ export class CreateReportDto {
         maxLength: 255,
     })
     @IsString()
+    @IsNotEmpty()
+    @Matches(/\S/, {
+        message: "Reason cannot be empty or whitespace",
+    })
     @MaxLength(255)
     reason!: string;
 

@@ -1,4 +1,5 @@
 import { NestFactory } from "@nestjs/core";
+import { ValidationPipe } from "@nestjs/common";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import { NestExpressApplication } from "@nestjs/platform-express";
 import { AppModule } from "@/src/app.module";
@@ -16,6 +17,15 @@ async function bootstrap() {
   dotenv.config();
 app.useGlobalFilters(new HttpExceptionFilter());
 
+  // For enabling global validation
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true,
+      transform: true,
+      forbidNonWhitelisted: true,
+    }),
+  );
+
   app.useStaticAssets(join(process.cwd(), "uploads"), {
     prefix: "/uploads/",
   });
@@ -31,7 +41,7 @@ app.useGlobalFilters(new HttpExceptionFilter());
           // Swagger UI needs 'unsafe-inline' to function correctly
           scriptSrc: ["'self'", "'unsafe-inline'"],
           styleSrc: ["'self'", "'unsafe-inline'"],
-          imgSrc: ["'self'", "data:", "validator.swagger.io"], // Allow Swagger images
+          imgSrc: ["'self'", "data:", "validator.swagger.io"],
           connectSrc: ["'self'"],
         },
       },
@@ -42,7 +52,11 @@ app.useGlobalFilters(new HttpExceptionFilter());
 
   // 1. Logger
   app.use((req: Request, res: Response, next: NextFunction) => {
-    const now = new Date().toISOString().replace("T", " ").replace(/\..+/, "");
+    const now = new Date()
+      .toISOString()
+      .replace("T", " ")
+      .replace(/\.\d+Z$/, "");
+
     console.log(`[HTTP] [${now}] ${req.method} ${req.originalUrl}`);
     next();
   });
@@ -53,12 +67,14 @@ app.useGlobalFilters(new HttpExceptionFilter());
     .setVersion("1.0")
     .addBearerAuth()
     .build();
+
   const document = SwaggerModule.createDocument(app, config);
   SwaggerModule.setup("api", app, document);
 
   // 3. Cookie Parser
   const cookieSecret =
     process.env.COOKIE_SECRET || "fallback-secret-dont-use-in-prod";
+
   app.use(cookieParser(cookieSecret));
 
   // 4. CORS Configuration
@@ -75,4 +91,5 @@ app.useGlobalFilters(new HttpExceptionFilter());
 
   await app.listen(parseInt(process.env.PORT as string));
 }
+
 bootstrap();
