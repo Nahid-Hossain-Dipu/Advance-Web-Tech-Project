@@ -40,7 +40,7 @@ interface AuthenticatedRequest {
 }
 
 @ApiTags("Notification")
-@ApiBearerAuth()
+@ApiBearerAuth("bearer")
 @Controller("notifications")
 @UseGuards(AuthGuard("jwt"))
 export class NotificationController {

@@ -8,7 +8,7 @@ export class RegisterDto {
 
   // only university emails are allowed
   @IsEmail()
-  @Matches(/@(student\.)?aiub\.edu$/, {
+  @Matches(/@(student\.)aiub\.edu$/, {
     message: "Use your university email (example: 23-12345-1@student.aiub.edu)",
   })
   email!: string;

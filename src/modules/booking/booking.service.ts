@@ -3,6 +3,7 @@ import {
   ConflictException,
   NotFoundException,
   ForbiddenException,
+  Logger,
 } from '@nestjs/common';
 
 import { InjectRepository } from '@nestjs/typeorm';
@@ -12,15 +13,34 @@ import { Booking } from './entities/booking.entity';
 import { CreateBookingDto } from './dto/create-booking.dto';
 import { BookingStatus } from './enums/booking-status.enum';
 import { TripStatus } from '../trip/entities/trip.entity';
+import { NotificationService } from '../notification/notification.service';
 
 @Injectable()
 export class BookingService {
+  private readonly logger = new Logger(BookingService.name);
+
   constructor(
     @InjectRepository(Booking)
     private readonly bookingRepository: Repository<Booking>,
 
     private readonly dataSource: DataSource,
+
+    private readonly notificationService: NotificationService,
   ) {}
+
+  // Safely create notification without affecting booking operation
+  private async sendNotificationSafely(
+    notificationPromise: Promise<unknown>,
+  ): Promise<void> {
+    try {
+      await notificationPromise;
+    } catch (error) {
+      this.logger.error(
+        'Failed to create booking notification',
+        error instanceof Error ? error.stack : String(error),
+      );
+    }
+  }
 
   // Create booking request
   async createBooking(passengerId: string, dto: CreateBookingDto) {
@@ -47,7 +67,7 @@ export class BookingService {
 
     // Check actual trip
     const trips = await this.dataSource.query(
-      `SELECT id, status, departure_time, seats_total
+      `SELECT id, driver_id, status, departure_time, seats_total
        FROM trips
        WHERE id = $1`,
       [dto.tripId],
@@ -85,6 +105,14 @@ export class BookingService {
     });
 
     const savedBooking = await this.bookingRepository.save(booking);
+
+    // Notify driver after booking is successfully saved
+    await this.sendNotificationSafely(
+      this.notificationService.notifyBookingRequested(
+        trip.driver_id,
+        passengerId,
+      ),
+    );
 
     return {
       message: 'Booking request created successfully',
@@ -142,11 +170,10 @@ export class BookingService {
     driverId: string,
     action: 'accept' | 'reject',
   ) {
-    return this.dataSource.transaction(async (manager) => {
-
+    const result = await this.dataSource.transaction(async (manager) => {
       // Find and lock booking
       const bookings = await manager.query(
-        `SELECT id, trip_id, seats_requested, status
+        `SELECT id, passenger_id, trip_id, seats_requested, status
          FROM bookings
          WHERE id = $1
          FOR UPDATE`,
@@ -200,6 +227,8 @@ export class BookingService {
         return {
           message: 'Booking rejected successfully',
           status: BookingStatus.REJECTED,
+          passengerId: booking.passenger_id,
+          action: 'reject' as const,
         };
       }
 
@@ -264,14 +293,38 @@ export class BookingService {
         message: 'Booking accepted successfully',
         status: BookingStatus.ACCEPTED,
         remainingSeats,
+        passengerId: booking.passenger_id,
+        action: 'accept' as const,
       };
     });
+
+    // Send notification after transaction successfully commits
+    if (result.action === 'accept') {
+      await this.sendNotificationSafely(
+        this.notificationService.notifyBookingAccepted(
+          result.passengerId,
+        ),
+      );
+    } else {
+      await this.sendNotificationSafely(
+        this.notificationService.notifyBookingRejected(
+          result.passengerId,
+        ),
+      );
+    }
+
+    const {
+      passengerId: _passengerId,
+      action: _action,
+      ...response
+    } = result;
+
+    return response;
   }
 
   // Passenger cancels their own booking
   async cancelBooking(passengerId: string, bookingId: string) {
-    return this.dataSource.transaction(async (manager) => {
-
+    const result = await this.dataSource.transaction(async (manager) => {
       // Find and lock booking
       const bookings = await manager.query(
         `SELECT id, passenger_id, trip_id, seats_requested, status
@@ -306,10 +359,9 @@ export class BookingService {
 
       // If booking was accepted, restore the seats
       if (booking.status === BookingStatus.ACCEPTED) {
-
         // Lock actual trip row
         const trips = await manager.query(
-          `SELECT id, seats_available, seats_total
+          `SELECT id, driver_id, seats_available, seats_total
            FROM trips
            WHERE id = $1
            FOR UPDATE`,
@@ -346,10 +398,24 @@ export class BookingService {
           status: BookingStatus.CANCELLED,
           restoredSeats: booking.seats_requested,
           availableSeats: updatedSeats,
+          driverId: trip.driver_id,
         };
       }
 
       // Pending booking: no seats need to be restored
+      const trips = await manager.query(
+        `SELECT id, driver_id
+         FROM trips
+         WHERE id = $1`,
+        [booking.trip_id],
+      );
+
+      if (trips.length === 0) {
+        throw new NotFoundException('Trip not found');
+      }
+
+      const driverId = trips[0].driver_id;
+
       await manager.query(
         `UPDATE bookings
          SET status = $1
@@ -360,7 +426,19 @@ export class BookingService {
       return {
         message: 'Booking cancelled successfully',
         status: BookingStatus.CANCELLED,
+        driverId,
       };
     });
+
+    // Notify driver after cancellation transaction commits
+    await this.sendNotificationSafely(
+      this.notificationService.notifyBookingCancelled(
+        result.driverId,
+      ),
+    );
+
+    const { driverId: _driverId, ...response } = result;
+
+    return response;
   }
 }

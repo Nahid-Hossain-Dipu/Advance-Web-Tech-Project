@@ -34,7 +34,7 @@ import { CreateReportDto } from "./dto/create-report.dto";
 import { UpdateReportDto } from "./dto/update-report.dto";
 
 @ApiTags("Report")
-@ApiBearerAuth()
+@ApiBearerAuth("bearer")
 @Controller("reports")
 @UseGuards(AuthGuard("jwt"))
 export class ReportController {

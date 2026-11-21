@@ -17,6 +17,7 @@ export class NotificationService {
         private readonly notificationRepository: Repository<Notification>,
     ) {}
 
+    
     async createNotification(dto: CreateNotificationDto) {
         const notification = this.notificationRepository.create({
             user_id: dto.user_id,
@@ -25,6 +26,56 @@ export class NotificationService {
         });
 
         return await this.notificationRepository.save(notification);
+    }
+
+    private async createSystemNotification(
+        userId: string,
+        title: string,
+        message: string,
+    ) {
+        const notification = this.notificationRepository.create({
+            user_id: userId,
+            title,
+            message,
+        });
+
+        return await this.notificationRepository.save(notification);
+    }
+
+   
+    async notifyBookingRequested(
+        driverId: string,
+        passengerId: string,
+    ) {
+        return this.createSystemNotification(
+            driverId,
+            "New Booking Request",
+            `Passenger ${passengerId} has requested a booking for your trip.`,
+        );
+    }
+
+    async notifyBookingAccepted(passengerId: string) {
+        return this.createSystemNotification(
+            passengerId,
+            "Booking Confirmed",
+            "Your booking has been accepted by the driver.",
+        );
+    }
+
+    async notifyBookingRejected(passengerId: string) {
+        return this.createSystemNotification(
+            passengerId,
+            "Booking Rejected",
+            "Your booking request has been rejected by the driver.",
+        );
+    }
+
+    async notifyBookingCancelled(driverId: string) {
+        return this.createSystemNotification(
+            driverId,
+            "Booking Cancelled",
+            "A passenger has cancelled their booking.",
+        );
     }
 
     async getAllNotifications(
@@ -38,12 +89,13 @@ export class NotificationService {
 
         const where = isAdmin ? {} : { user_id: userId };
 
-        const [data, total] = await this.notificationRepository.findAndCount({
-            where,
-            order: { created_at: "DESC" },
-            skip: (page - 1) * limit,
-            take: limit,
-        });
+        const [data, total] =
+            await this.notificationRepository.findAndCount({
+                where,
+                order: { created_at: "DESC" },
+                skip: (page - 1) * limit,
+                take: limit,
+            });
 
         return {
             data,
@@ -70,12 +122,13 @@ export class NotificationService {
         page = Math.max(1, page);
         limit = Math.min(100, Math.max(1, limit));
 
-        const [data, total] = await this.notificationRepository.findAndCount({
-            where: { user_id: targetUserId },
-            order: { created_at: "DESC" },
-            skip: (page - 1) * limit,
-            take: limit,
-        });
+        const [data, total] =
+            await this.notificationRepository.findAndCount({
+                where: { user_id: targetUserId },
+                order: { created_at: "DESC" },
+                skip: (page - 1) * limit,
+                take: limit,
+            });
 
         return {
             data,

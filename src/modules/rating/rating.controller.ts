@@ -40,7 +40,7 @@ export class RatingController {
     // Create Rating
     @Post()
     @UseGuards(AuthGuard("jwt"))
-    @ApiBearerAuth()
+   @ApiBearerAuth("bearer")
     @ApiOperation({
         summary: "Create a new rating",
         description: "Allows an authenticated user to submit a rating.",
@@ -245,6 +245,8 @@ export class RatingController {
         status: 404,
         description: "Rating not found.",
     })
+
+    
     async deleteRating(
         @Param("id") ratingId: string,
         @Req() req: { user: { id: string } },

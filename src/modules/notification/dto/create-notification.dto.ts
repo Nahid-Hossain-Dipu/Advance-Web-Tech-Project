@@ -3,9 +3,13 @@ import {
     IsString,
     IsUUID,
     MaxLength,
+    IsOptional,
 } from "class-validator";
 
-import { ApiProperty } from "@nestjs/swagger";
+import {
+    ApiProperty,
+    ApiPropertyOptional,
+} from "@nestjs/swagger";
 
 export class CreateNotificationDto {
 
@@ -15,6 +19,20 @@ export class CreateNotificationDto {
     })
     @IsUUID()
     user_id!: string;
+
+    @ApiPropertyOptional({
+        description: "Related booking UUID",
+    })
+    @IsOptional()
+    @IsUUID()
+    booking_id?: string;
+
+    @ApiPropertyOptional({
+        description: "Related trip UUID",
+    })
+    @IsOptional()
+    @IsUUID()
+    trip_id?: string;
 
     @ApiProperty({
         description: "Title of the notification",

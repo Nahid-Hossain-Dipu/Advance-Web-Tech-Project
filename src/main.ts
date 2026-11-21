@@ -10,14 +10,15 @@ import helmet from "helmet";
 import { join } from "path";
 import { HttpExceptionFilter } from "./common/filters/http-exception.filter.js";
 
-
+dotenv.config();
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
-  dotenv.config();
-app.useGlobalFilters(new HttpExceptionFilter());
 
-  // For enabling global validation
+  // Global Exception Filter
+  app.useGlobalFilters(new HttpExceptionFilter());
+
+  // Global Validation Pipe
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
@@ -26,6 +27,7 @@ app.useGlobalFilters(new HttpExceptionFilter());
     }),
   );
 
+  // Static File Configuration
   app.useStaticAssets(join(process.cwd(), "uploads"), {
     prefix: "/uploads/",
   });
@@ -33,24 +35,23 @@ app.useGlobalFilters(new HttpExceptionFilter());
   const expressApp = app.getHttpAdapter().getInstance();
   expressApp.set("trust proxy", true);
 
+  // Helmet Security Configuration
   app.use(
     helmet({
       contentSecurityPolicy: {
         directives: {
           defaultSrc: ["'self'"],
-          // Swagger UI needs 'unsafe-inline' to function correctly
           scriptSrc: ["'self'", "'unsafe-inline'"],
           styleSrc: ["'self'", "'unsafe-inline'"],
           imgSrc: ["'self'", "data:", "validator.swagger.io"],
           connectSrc: ["'self'"],
         },
       },
-      // This policy can block Swagger assets, so we disable it for now
       crossOriginEmbedderPolicy: false,
     }),
   );
 
-  // 1. Logger
+  // HTTP Logger
   app.use((req: Request, res: Response, next: NextFunction) => {
     const now = new Date()
       .toISOString()
@@ -61,23 +62,39 @@ app.useGlobalFilters(new HttpExceptionFilter());
     next();
   });
 
-  // 2. Swagger Configuration
+  // Swagger Configuration
   const config = new DocumentBuilder()
-    .setTitle("KDex API")
+    .setTitle("EduCarPool API")
+    .setDescription(
+      "EduCarPool REST API Documentation. This API supports authentication, users, trips, bookings, ratings, reports, and notifications.",
+    )
     .setVersion("1.0")
-    .addBearerAuth()
+    .addBearerAuth(
+      {
+        type: "http",
+        scheme: "bearer",
+        bearerFormat: "JWT",
+        description: "Enter your JWT access token",
+      },
+      "bearer",
+    )
     .build();
 
   const document = SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup("api", app, document);
 
-  // 3. Cookie Parser
+  SwaggerModule.setup("api", app, document, {
+    swaggerOptions: {
+      persistAuthorization: true,
+    },
+  });
+
+  // Cookie Parser
   const cookieSecret =
     process.env.COOKIE_SECRET || "fallback-secret-dont-use-in-prod";
 
   app.use(cookieParser(cookieSecret));
 
-  // 4. CORS Configuration
+  // CORS Configuration
   const allowedOrigins = process.env.CORS_ORIGINS
     ? process.env.CORS_ORIGINS.split(",").map((origin) => origin.trim())
     : [];
@@ -89,7 +106,13 @@ app.useGlobalFilters(new HttpExceptionFilter());
     maxAge: 86400,
   });
 
-  await app.listen(parseInt(process.env.PORT as string));
+  // Start Server
+  const port = Number(process.env.PORT) || 5001;
+
+  await app.listen(port);
+
+  console.log(`EduCarPool API is running on http://localhost:${port}`);
+  console.log(`Swagger Documentation: http://localhost:${port}/api`);
 }
 
 bootstrap();

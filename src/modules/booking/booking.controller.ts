@@ -27,7 +27,7 @@ import { Role } from '../../common/enums/role.enum';
 import { AuthUser } from '../../common/interfaces/auth-user.interface';
 
 @ApiTags('Bookings')
-@ApiBearerAuth()
+@ApiBearerAuth("bearer")
 @Controller('bookings')
 @UseGuards(JwtGuard, RolesGuard)
 export class BookingController {
