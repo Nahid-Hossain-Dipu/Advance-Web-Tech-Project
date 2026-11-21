@@ -37,7 +37,7 @@ export class RatingController {
         private readonly ratingService: RatingService,
     ) {}
 
-    // Create Rating
+    
     @Post()
     @UseGuards(AuthGuard("jwt"))
    @ApiBearerAuth("bearer")
@@ -63,7 +63,7 @@ export class RatingController {
         return await this.ratingService.createRating(raterId, dto);
     }
 
-    // Get All Ratings
+    
     @Get()
     @ApiOperation({
         summary: "Get all ratings",
@@ -172,7 +172,7 @@ export class RatingController {
         );
     }
 
-    // Update Rating
+    
     @Patch(":id")
     @UseGuards(AuthGuard("jwt"))
     @ApiBearerAuth()
@@ -216,7 +216,7 @@ export class RatingController {
         );
     }
 
-    // Delete Rating
+    
     @Delete(":id")
     @UseGuards(AuthGuard("jwt"))
     @ApiBearerAuth()

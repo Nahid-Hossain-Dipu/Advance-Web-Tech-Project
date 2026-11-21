@@ -69,7 +69,7 @@ export class NotificationController {
         return this.notificationService.createNotification(dto);
     }
 
-    // Get All Notifications (Admin Only)
+   
     @Get()
     @UseGuards(RolesGuard)
     @Roles(Role.ADMIN)
@@ -100,7 +100,6 @@ export class NotificationController {
         );
     }
 
-    // Get My Notifications
     @Get("my")
     @ApiOperation({
         summary: "Get my notifications",
@@ -126,7 +125,6 @@ export class NotificationController {
         );
     }
 
-    // Get Notifications By User ID
     @Get("user/:userId")
     @ApiOperation({
         summary: "Get notifications by user ID",
@@ -165,7 +163,7 @@ export class NotificationController {
         );
     }
 
-    // Mark Notification As Read
+    
     @Patch(":id/read")
     @ApiOperation({
         summary: "Mark notification as read",
@@ -201,7 +199,6 @@ export class NotificationController {
         );
     }
 
-    // Delete Notification
     @Delete(":id")
     @ApiOperation({
         summary: "Delete notification",
